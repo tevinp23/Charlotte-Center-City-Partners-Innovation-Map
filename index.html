@@ -17,7 +17,7 @@
   address            Shown under the name.
   coordinates        Required, like 35.2276, -80.8408. In Google Maps, right-click the spot and click the numbers to copy them.
   logo               The organization's logo: one link (see PHOTOS below). Optional.
-                     Shown large above the name when a place is opened, and as a small square in the list.
+                     Shown large above the name when a place is opened. (The list shows the first photo.)
                      The whole logo is always shown, never cropped. Trim extra empty space around it
                      so it appears as big as possible.
                      Use a logo with a WHITE background, not a see-through one: Google Drive turns
@@ -25,6 +25,7 @@
   photos             Photos for the slideshow: as many links as you like, ONE PER LINE in the same cell
                      (press Cmd+Enter on Mac or Ctrl+Enter on Windows for a new line). They show in that order.
                      Optional. Visitors can swipe or click through them and tap one to see it full screen.
+                     The first photo is also the small picture next to the place in the list.
   image              Older single-photo column. Still works; it's shown as the first photo.
   website            Full link starting with https://. Optional.
   show               Type FALSE to hide a place without deleting it.
@@ -133,8 +134,6 @@
   .thumb { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--sand-light); display: grid; place-items: center; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .thumb .letter { font-size: 20px; font-weight: 700; color: var(--navy); }
-  .thumb.is-logo { background: #fff; box-shadow: inset 0 0 0 1px var(--line); padding: 2px; }
-  .thumb.is-logo img { object-fit: contain; }
   .empty { margin: 24px 20px; font-size: 14px; color: var(--muted); }
 
   /* Detail view */
@@ -675,38 +674,25 @@
   function thumbFor(p) {
     var box = document.createElement('span');
     box.className = 'thumb';
-    // Logo first, then the first photo, then the first letter of the name.
-    var newImg = function () {
-      box.textContent = '';
-      var img = document.createElement('img');
-      img.alt = '';
-      img.loading = 'lazy';
-      img.referrerPolicy = 'no-referrer';
-      box.appendChild(img);
-      return img;
-    };
+    // The first photo, or the first letter of the name if there are no photos (or it can't load).
+    // Logos aren't used here: most are wide and turn into thin strips in a small square.
     var showLetter = function () {
       box.textContent = '';
-      box.classList.remove('is-logo');
       var s = document.createElement('span');
       s.className = 'letter';
       s.textContent = p.name.charAt(0).toUpperCase();
       box.appendChild(s);
     };
-    var showPhoto = function () {
-      if (!p.photos.length) { showLetter(); return; }
-      box.classList.remove('is-logo');
-      var img = newImg();
+    if (p.photos.length) {
+      var img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
       img.onerror = showLetter;
       img.src = p.photos[0];
-    };
-    if (p.logo) {
-      box.classList.add('is-logo');
-      var logo = newImg();
-      logo.onerror = showPhoto;
-      logo.src = p.logo;
+      box.appendChild(img);
     } else {
-      showPhoto();
+      showLetter();
     }
     return box;
   }
