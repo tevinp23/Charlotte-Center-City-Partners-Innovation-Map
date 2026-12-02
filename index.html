@@ -20,8 +20,7 @@
                      Shown large above the name when a place is opened. (The list shows the first photo.)
                      The whole logo is always shown, never cropped. Trim extra empty space around it
                      so it appears as big as possible.
-                     Use a logo with a WHITE background, not a see-through one: Google Drive turns
-                     see-through backgrounds black. (On a Mac: open it in Preview > File > Export > JPEG.)
+                     Transparent (see-through) backgrounds are fine and show as white.
   photos             Photos for the slideshow: as many links as you like, ONE PER LINE in the same cell
                      (press Cmd+Enter on Mac or Ctrl+Enter on Windows for a new line). They show in that order.
                      Optional. Visitors can swipe or click through them and tap one to see it full screen.
@@ -381,7 +380,15 @@
 
     // Map tiles. OpenStreetMap's free tiles are fine for testing; switch to a provider such as Mapbox for heavy traffic.
     TILE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    TILE_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    TILE_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+
+    /* Google API key, used only to load Drive logos as their original files so transparent
+       backgrounds stay transparent (Drive's resized copies turn them black).
+       It's meant to be public: in Google Cloud it's restricted to the Google Drive API and to the
+       websites listed there. If the map moves to a new web address, add that address to the key's
+       "Website restrictions" in Google Cloud > APIs & Services > Credentials, or logos fall back
+       to Drive's resized copies. Leave empty to turn this off. */
+    GOOGLE_API_KEY: 'AIzaSyCwQ8BqWSh56corA4RX10iSid50kFAntro'
   };
 
   /* Sample places, used only while SHEET_CSV_URL is empty.
@@ -603,6 +610,20 @@
     return out;
   }
 
+  /* Ways to load a logo, best first. For Drive logos: the original file through Google's Drive API
+     (keeps transparency), then Drive's resized copy if that fails. */
+  function logoSources(value) {
+    var out = [], id = driveId(value), resized = resolveImage(value, 600);
+    if (id && CONFIG.GOOGLE_API_KEY) {
+      out.push({
+        src: 'https://www.googleapis.com/drive/v3/files/' + id + '?alt=media&key=' + encodeURIComponent(CONFIG.GOOGLE_API_KEY),
+        api: true
+      });
+    }
+    if (resized) out.push({ src: resized, api: false });
+    return out;
+  }
+
   function resolveWebsite(value) {
     var v = (value || '').trim();
     if (!v) return '';
@@ -637,7 +658,7 @@
         address: pick(row, ['address']),
         lat: coords[0],
         lng: coords[1],
-        logo: resolveImage(pick(row, ['logo', 'profile_photo', 'profile_picture', 'profile', 'logo_link']), 600),
+        logo: logoSources(pick(row, ['logo', 'profile_photo', 'profile_picture', 'profile', 'logo_link'])),
         photos: resolveImages(
           pick(row, ['image', 'photo', 'image_link', 'image_url', 'photo_link']) + '\n' +
           pick(row, ['photos', 'gallery', 'images', 'photo_links', 'slideshow'])
@@ -952,15 +973,18 @@
     $('detail-address').hidden = !p.address;
 
     var logoBox = $('detail-logo'), logoImg = $('detail-logo-img');
-    logoBox.hidden = !p.logo;
-    if (p.logo) {
-      logoImg.onerror = function () { logoBox.hidden = true; };
-      logoImg.referrerPolicy = 'no-referrer';
-      logoImg.src = p.logo;
-    } else {
-      logoImg.onerror = null;
-      logoImg.removeAttribute('src');
-    }
+    var tries = p.logo.slice();
+    logoBox.hidden = !tries.length;
+    logoImg.onerror = null;
+    logoImg.removeAttribute('src');
+    (function next() {
+      var source = tries.shift();
+      if (!source) { logoImg.onerror = null; logoBox.hidden = true; return; }
+      logoImg.onerror = next;
+      // The API key only works when Google can see which website is asking, so send the site address for it.
+      logoImg.referrerPolicy = source.api ? 'strict-origin-when-cross-origin' : 'no-referrer';
+      logoImg.src = source.src;
+    })();
 
     gallery.set(p.photos, 'Photo of ' + p.name, 0);
 
