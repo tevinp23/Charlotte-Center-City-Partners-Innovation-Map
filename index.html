@@ -17,8 +17,10 @@
   address            Shown under the name.
   coordinates        Required, like 35.2276, -80.8408. In Google Maps, right-click the spot and click the numbers to copy them.
   logo               The organization's logo or profile photo: one link (see PHOTOS below). Optional.
-                     Shown as a small square in the list and next to the name. It fills the square,
-                     so the edges of wide or tall images are trimmed. Square images look best.
+                     Shown on a white square in the list and next to the name. The whole logo is shown,
+                     never cropped. Square logos appear largest; wide ones appear smaller to fit.
+                     Use a logo with a WHITE background, not a see-through one: Google Drive turns
+                     see-through backgrounds black. (On a Mac: open it in Preview > File > Export > JPEG.)
   photos             Photos for the slideshow: as many links as you like, ONE PER LINE in the same cell
                      (press Cmd+Enter on Mac or Ctrl+Enter on Windows for a new line). They show in that order.
                      Optional. Visitors can swipe or click through them and tap one to see it full screen.
@@ -130,7 +132,8 @@
   .thumb { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--sand-light); display: grid; place-items: center; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .thumb .letter { font-size: 20px; font-weight: 700; color: var(--navy); }
-  .thumb.is-logo { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+  .thumb.is-logo { background: #fff; box-shadow: inset 0 0 0 1px var(--line); padding: 4px; }
+  .thumb.is-logo img { object-fit: contain; }
   .empty { margin: 24px 20px; font-size: 14px; color: var(--muted); }
 
   /* Detail view */
@@ -146,10 +149,10 @@
   .detail-head { padding: 18px 20px 0; }
   .detail-title { display: flex; align-items: center; gap: 12px; }
   .detail-logo {
-    flex: 0 0 52px; width: 52px; height: 52px; border: 1px solid var(--line);
+    flex: 0 0 52px; width: 52px; height: 52px; padding: 4px; border: 1px solid var(--line);
     border-radius: 10px; background: #fff; overflow: hidden;
   }
-  .detail-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .detail-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
   /* Photo carousels (the one in a place's details, and the full-screen viewer) */
   .carousel { position: relative; }
@@ -580,11 +583,16 @@
 
   // Turns the image cell into something the page can load.
   // width: how large to ask Google Drive for the image (logos are small, so they ask for less).
+  function driveId(value) {
+    var m = String(value || '').match(/drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=|thumbnail\?(?:.*&)?id=)([\w-]{10,})/i);
+    return m ? m[1] : '';
+  }
+
   function resolveImage(value, width) {
     var v = (value || '').trim();
     if (!v) return '';
-    var drive = v.match(/drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=|thumbnail\?(?:.*&)?id=)([\w-]{10,})/i);
-    if (drive) return 'https://drive.google.com/thumbnail?id=' + drive[1] + '&sz=w' + (width || 1600);
+    var id = driveId(v);
+    if (id) return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + (width || 1600);
     if (/^https?:\/\//i.test(v)) return v;
     if (/^[\w\- .()]+\.(jpe?g|png|webp|gif|avif)$/i.test(v)) return 'images/' + encodeURIComponent(v);
     return '';
@@ -672,29 +680,38 @@
     var box = document.createElement('span');
     box.className = 'thumb';
     // Logo first, then the first photo, then the first letter of the name.
-    var sources = [];
-    if (p.logo) sources.push({ src: p.logo, logo: true });
-    if (p.photos.length) sources.push({ src: p.photos[0], logo: false });
-    var tryNext = function () {
+    var newImg = function () {
       box.textContent = '';
-      var next = sources.shift();
-      box.classList.toggle('is-logo', !!(next && next.logo));
-      if (!next) {
-        var s = document.createElement('span');
-        s.className = 'letter';
-        s.textContent = p.name.charAt(0).toUpperCase();
-        box.appendChild(s);
-        return;
-      }
       var img = document.createElement('img');
       img.alt = '';
       img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
-      img.onerror = tryNext;
-      img.src = next.src;
       box.appendChild(img);
+      return img;
     };
-    tryNext();
+    var showLetter = function () {
+      box.textContent = '';
+      box.classList.remove('is-logo');
+      var s = document.createElement('span');
+      s.className = 'letter';
+      s.textContent = p.name.charAt(0).toUpperCase();
+      box.appendChild(s);
+    };
+    var showPhoto = function () {
+      if (!p.photos.length) { showLetter(); return; }
+      box.classList.remove('is-logo');
+      var img = newImg();
+      img.onerror = showLetter;
+      img.src = p.photos[0];
+    };
+    if (p.logo) {
+      box.classList.add('is-logo');
+      var logo = newImg();
+      logo.onerror = showPhoto;
+      logo.src = p.logo;
+    } else {
+      showPhoto();
+    }
     return box;
   }
 
@@ -959,6 +976,7 @@
       logoImg.referrerPolicy = 'no-referrer';
       logoImg.src = p.logo;
     } else {
+      logoImg.onerror = null;
       logoImg.removeAttribute('src');
     }
 
