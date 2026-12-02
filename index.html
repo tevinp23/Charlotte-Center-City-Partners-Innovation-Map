@@ -265,7 +265,8 @@
       transition: height .25s ease;
     }
     #panel.dragging { transition: none; }
-    .grab { display: block; flex: 0 0 auto; padding: 8px 0 4px; cursor: grab; touch-action: none; }
+    .grab { display: block; flex: 0 0 auto; padding: 12px 0 8px; cursor: grab; touch-action: none; }
+    .panel-header, .detail-bar { touch-action: none; }
     .grab span { display: block; width: 40px; height: 5px; margin: 0 auto; border-radius: 3px; background: #cfcab6; }
     .panel-header { padding: 6px 16px 12px; }
     .panel-header p { display: none; }
@@ -1071,8 +1072,9 @@
 
   (function enableDrag() {
     var startY = 0, startH = 0, dragging = false, moved = false;
+    // Mouse and pen only; finger drags are handled for the whole panel below.
     grab.addEventListener('pointerdown', function (e) {
-      if (!isMobile()) return;
+      if (!isMobile() || e.pointerType === 'touch') return;
       dragging = true; moved = false;
       startY = e.clientY; startH = panel.offsetHeight;
       panel.classList.add('dragging');
@@ -1101,6 +1103,81 @@
     grab.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycleSheet(); }
     });
+  })();
+
+  /* Finger dragging on phones, anywhere on the panel:
+     - the handle and the header areas always move the panel;
+     - swiping up on the list grows the panel first, then scrolls once it's full height;
+     - swiping down on the list shrinks the panel once the list is scrolled to the top;
+     - sideways swipes are left alone (for the photo slideshow), and taps still work as taps. */
+  (function enableTouchDrag() {
+    var g = null;
+    var ORDER = ['peek', 'half', 'full'];
+
+    panel.addEventListener('touchstart', function (e) {
+      g = null;
+      if (!isMobile() || e.touches.length !== 1 || !lightboxEl.hidden) return;
+      if (e.target.closest('input, textarea, select')) return;
+      var t = e.touches[0];
+      g = {
+        x0: t.clientX, y0: t.clientY, startH: panel.offsetHeight,
+        scroller: e.target.closest('.scroll'), onGrab: !!e.target.closest('#grab'),
+        mode: null, moved: 0, lastY: t.clientY, lastT: e.timeStamp, v: 0
+      };
+    }, { passive: true });
+
+    panel.addEventListener('touchmove', function (e) {
+      if (!g || g.mode === 'leave') return;
+      var t = e.touches[0];
+      var dx = t.clientX - g.x0, up = g.y0 - t.clientY;
+      g.moved = Math.max(g.moved, Math.abs(dx), Math.abs(up));
+      if (!g.mode) {
+        if (Math.abs(dx) > Math.abs(up)) { g.mode = 'leave'; return; }
+        var s = sheetSizes();
+        var atFull = g.startH >= s.full - 2;
+        var atTop = !g.scroller || g.scroller.scrollTop <= 0;
+        if (g.onGrab || !g.scroller) g.mode = 'sheet';
+        else if (up > 0 && !atFull) g.mode = 'sheet';
+        else if (up < 0 && atTop) g.mode = 'sheet';
+        else { g.mode = 'leave'; return; }
+        panel.classList.add('dragging');
+      }
+      if (e.cancelable) e.preventDefault();
+      var sizes = sheetSizes();
+      panel.style.height = Math.max(sizes.peek, Math.min(sizes.full, g.startH + up)) + 'px';
+      var dt = e.timeStamp - g.lastT;
+      if (dt > 0) g.v = (g.lastY - t.clientY) / dt;
+      g.lastY = t.clientY; g.lastT = e.timeStamp;
+    }, { passive: false });
+
+    function finish() {
+      if (!g) return;
+      var gesture = g;
+      g = null;
+      if (gesture.mode !== 'sheet') {
+        if (!gesture.mode && gesture.onGrab && gesture.moved < 6) cycleSheet();
+        return;
+      }
+      panel.classList.remove('dragging');
+      if (gesture.moved < 6) { setSheet(gesture.onGrab ? nextState(1) : state.sheet); return; }
+      var h = panel.offsetHeight, s = sheetSizes(), pick;
+      if (Math.abs(gesture.v) > 0.4) {
+        // A quick flick goes to the next size in that direction.
+        var list = gesture.v > 0 ? ORDER : ORDER.slice().reverse();
+        pick = list.filter(function (k) { return gesture.v > 0 ? s[k] > h + 1 : s[k] < h - 1; })[0] || list[list.length - 1];
+      } else {
+        pick = ORDER.reduce(function (best, k) { return Math.abs(s[k] - h) < Math.abs(s[best] - h) ? k : best; }, 'peek');
+      }
+      setSheet(pick);
+    }
+
+    function nextState(dir) {
+      var i = ORDER.indexOf(state.sheet) + dir;
+      return ORDER[(i + ORDER.length) % ORDER.length];
+    }
+
+    panel.addEventListener('touchend', finish);
+    panel.addEventListener('touchcancel', finish);
   })();
 
   /* ------------------------------------------------------------------
