@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Built by Tevin Parathattal, 2026 -->
 <!--
   CHARLOTTE INNOVATION DISTRICT
 
@@ -59,6 +60,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="author" content="Tevin Parathattal">
 <title>Charlotte Innovation District</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -254,6 +256,15 @@
     font-size: 13px; font-weight: 500; pointer-events: none; opacity: 0; transition: opacity .2s; white-space: nowrap;
   }
   .hint.visible { opacity: 1; }
+  .signature {
+    position: fixed; left: 50%; bottom: 24px; z-index: 3100; transform: translate(-50%, 12px);
+    padding: 10px 18px; border-radius: 999px; background: var(--navy); color: #fff;
+    font-size: 13px; font-weight: 500; letter-spacing: .01em; white-space: nowrap;
+    box-shadow: 0 6px 24px rgba(3, 43, 79, .3); opacity: 0; pointer-events: none;
+    transition: opacity .3s, transform .3s;
+  }
+  .signature.visible { opacity: 1; transform: translate(-50%, 0); }
+  .signature b { color: var(--sand); font-weight: 600; }
 
   /* Desktop: list and details sit beside the map */
   @media (min-width: 768px) {
@@ -1263,6 +1274,53 @@
     statusEl.textContent = text || '';
     statusEl.classList.toggle('error', !!isError);
   }
+
+  /* ------------------------------------------------------------------
+     SIGNATURE
+     A hidden credit, shown only when asked for: type "tevin" (outside the search box),
+     tap the title 5 times quickly, or add ?signature to the web address.
+     ------------------------------------------------------------------ */
+  (function signature() {
+    var NAME = 'Tevin Parathattal';
+    try {
+      console.log('%cCharlotte Innovation District%c\nBuilt by ' + NAME + ' \u00b7 2026',
+        'font: 700 15px sans-serif; color: #032b4f;', 'font: 12px sans-serif; color: #c45230;');
+    } catch (e) { /* no console */ }
+
+    var el = null, timer;
+    function show() {
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'signature';
+        el.setAttribute('role', 'status');
+        el.innerHTML = 'Built by <b></b> \u00b7 2026';
+        el.querySelector('b').textContent = NAME;
+        document.body.appendChild(el);
+        el.offsetWidth; // let the fade-in start from hidden
+      }
+      el.classList.add('visible');
+      clearTimeout(timer);
+      timer = setTimeout(function () { el.classList.remove('visible'); }, 4000);
+    }
+
+    var typed = '';
+    document.addEventListener('keydown', function (e) {
+      if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+      if (e.key.length !== 1) return;
+      typed = (typed + e.key.toLowerCase()).slice(-5);
+      if (typed === 'tevin') { typed = ''; show(); }
+    });
+
+    var taps = [];
+    $('map-title').addEventListener('click', function () {
+      var now = Date.now();
+      taps = taps.filter(function (t) { return now - t < 2000; });
+      taps.push(now);
+      if (taps.length >= 5) { taps = []; show(); }
+    });
+
+    if (/[?&]signature\b/.test(window.location.search)) setTimeout(show, 800);
+  })();
 
   /* ------------------------------------------------------------------
      START
