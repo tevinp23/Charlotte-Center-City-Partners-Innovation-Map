@@ -65,6 +65,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="">
 <style>
   :root {
     --navy: #032b4f;
@@ -234,9 +235,6 @@
   }
   .leaflet-tooltip.pin-label::before { border-top-color: var(--navy); }
   .leaflet-container { font-family: var(--font); }
-  /* Map background: the street map in soft gray, so the navy and orange pins stand out.
-     Delete this line to get the original full-color map back. */
-  .leaflet-tile-pane { filter: grayscale(1) brightness(1.06) contrast(.88); }
   .leaflet-bar a { color: var(--navy); }
 
   /* Overlays */
@@ -363,6 +361,8 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js" crossorigin=""></script>
 <script>
 (function () {
   'use strict';
@@ -382,8 +382,13 @@
     DEFAULT_ZOOM: 15,
     FOCUS_ZOOM: 16,
 
-    // Map tiles. OpenStreetMap's free tiles are fine for testing; switch to a provider such as Mapbox for heavy traffic.
-    // They're shown in soft gray (see "Map background" in the styles) so the pins stand out.
+    // Map background: OpenFreeMap's "Bright" style (free, no account or key).
+    // Other styles from the same service: 'positron' (light gray) and 'liberty' (soft color);
+    // swap the last word of the link to change it.
+    MAP_STYLE: 'https://tiles.openfreemap.org/styles/bright',
+    MAP_STYLE_ATTRIBUTION: '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+
+    // Backup map, used only on browsers that can't draw the style above (very old devices, graphics turned off).
     TILE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     TILE_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 
@@ -466,7 +471,25 @@
     position: isMobile() ? 'topleft' : 'bottomright',
     prefix: false
   }).addTo(map);
-  L.tileLayer(CONFIG.TILE_URL, { attribution: CONFIG.TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+  addBaseMap();
+
+  function canDrawStyledMap() {
+    if (!window.maplibregl || !L.maplibreGL) return false;
+    try {
+      var c = document.createElement('canvas');
+      return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    } catch (e) { return false; }
+  }
+
+  function addBaseMap() {
+    if (canDrawStyledMap()) {
+      try {
+        L.maplibreGL({ style: CONFIG.MAP_STYLE, attribution: CONFIG.MAP_STYLE_ATTRIBUTION }).addTo(map);
+        return;
+      } catch (e) { console.warn('Styled map failed; using the backup map.', e); }
+    }
+    L.tileLayer(CONFIG.TILE_URL, { attribution: CONFIG.TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+  }
 
   if (embedded) {
     map.on('click focus', function () { map.scrollWheelZoom.enable(); });
