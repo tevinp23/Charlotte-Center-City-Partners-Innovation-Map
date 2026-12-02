@@ -16,16 +16,28 @@
   description        Full text, shown when a place is opened. Blank lines start new paragraphs.
   address            Shown under the name.
   coordinates        Required, like 35.2276, -80.8408. In Google Maps, right-click the spot and click the numbers to copy them.
-  image              Photo (see below). Optional.
+  logo               The organization's logo or profile photo: one link (see PHOTOS below). Optional.
+                     Shown in the list and next to the name. The whole logo is shown, never cropped.
+  photos             Photos for the slideshow: as many links as you like, ONE PER LINE in the same cell
+                     (press Cmd+Enter on Mac or Ctrl+Enter on Windows for a new line). They show in that order.
+                     Optional. Visitors can swipe or click through them and tap one to see it full screen.
+  image              Older single-photo column. Still works; it's shown as the first photo.
   website            Full link starting with https://. Optional.
   show               Type FALSE to hide a place without deleting it.
 
-  PHOTOS (image column) can be any one of:
+  ADDING A PHOTO FROM GOOGLE DRIVE
+  1. Drag the photo into the shared photos folder in Drive (share the FOLDER as "Anyone with the link",
+     so every photo you add to it is shared automatically).
+  2. Right-click the photo in Drive > Share > Copy link.
+  3. Paste the link into the logo cell, or on its own line in the photos cell.
+
+  PHOTOS (logo, photos and image columns) can be any one of:
   - A direct link to an image that is already online (usually ends in .jpg, .png or .webp).
   - A Google Drive share link. The file must be shared as "Anyone with the link".
     Google does not officially support showing Drive images on other sites, so these could stop loading.
   - A file name like colab.jpg, with the photo saved in an "images" folder next to this file.
   If a photo is moved, renamed or deleted where it's stored, it disappears from the map.
+  A photo that can't load is skipped automatically.
 
   BACKUP (automatic, nothing to do)
   Each visitor's browser remembers the last places that loaded correctly. If the sheet can't be
@@ -117,6 +129,8 @@
   .thumb { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--sand-light); display: grid; place-items: center; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .thumb .letter { font-size: 20px; font-weight: 700; color: var(--navy); }
+  .thumb.is-logo { background: #fff; border: 1px solid var(--line); padding: 5px; }
+  .thumb.is-logo img { object-fit: contain; }
   .empty { margin: 24px 20px; font-size: 14px; color: var(--muted); }
 
   /* Detail view */
@@ -129,9 +143,67 @@
   .back-btn:focus-visible { outline: 2px solid var(--navy); }
   .back-btn svg { width: 18px; height: 18px; }
   .detail { display: flex; flex-direction: column; }
-  .detail-photo { aspect-ratio: 16 / 9; background: var(--sand-light); overflow: hidden; }
-  .detail-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .detail-head { padding: 18px 20px 0; }
+  .detail-title { display: flex; align-items: center; gap: 12px; }
+  .detail-logo {
+    flex: 0 0 52px; width: 52px; height: 52px; padding: 5px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fff; overflow: hidden;
+  }
+  .detail-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+  /* Photo carousels (the one in a place's details, and the full-screen viewer) */
+  .carousel { position: relative; }
+  .car-track {
+    display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .car-track::-webkit-scrollbar { display: none; }
+  .car-slide {
+    flex: 0 0 100%; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none;
+    scroll-snap-align: center; scroll-snap-stop: always;
+  }
+  .car-slide img { width: 100%; height: 100%; display: block; }
+  .car-nav {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; display: grid; place-items: center;
+    width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .94);
+    color: var(--navy); box-shadow: 0 2px 8px rgba(3, 43, 79, .25); cursor: pointer; transition: opacity .15s;
+  }
+  .car-nav svg { width: 18px; height: 18px; }
+  .car-nav:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+  .car-nav:disabled { opacity: 0; pointer-events: none; }
+  .car-prev { left: 10px; }
+  .car-next { right: 10px; }
+  .car-count {
+    position: absolute; right: 10px; bottom: 10px; z-index: 2; padding: 3px 9px; border-radius: 999px;
+    background: rgba(3, 43, 79, .78); color: #fff; font-size: 12px; font-weight: 600; pointer-events: none;
+  }
+  .car-dots { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; display: flex; gap: 6px; pointer-events: none; }
+  .car-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .55); box-shadow: 0 0 3px rgba(0, 0, 0, .35); }
+  .car-dots span.on { background: #fff; }
+  @media (hover: none) { .car-nav { display: none; } }
+
+  .gallery { aspect-ratio: 16 / 9; background: var(--sand-light); overflow: hidden; }
+  .gallery .car-slide { cursor: zoom-in; }
+  .gallery .car-slide img { object-fit: cover; }
+  .gallery .car-slide:focus-visible { outline: 3px solid var(--rust); outline-offset: -3px; }
+
+  .lightbox {
+    position: fixed; inset: 0; z-index: 3000; background: rgba(6, 14, 24, .95);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .lightbox .car-slide { padding: 60px 16px 56px; }
+  .lightbox .car-slide img { object-fit: contain; }
+  .lightbox .car-prev { left: 16px; }
+  .lightbox .car-next { right: 16px; }
+  .lightbox .car-count { right: auto; left: 50%; bottom: 18px; transform: translateX(-50%); background: rgba(255, 255, 255, .16); }
+  .lb-close {
+    position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 3;
+    display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer;
+  }
+  .lb-close:hover { background: rgba(255, 255, 255, .28); }
+  .lb-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .lb-close svg { width: 20px; height: 20px; }
   .detail-head h2 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; color: var(--navy); outline: none; }
   .detail-address { display: flex; gap: 6px; margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
   .detail-address svg { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 1px; }
@@ -202,7 +274,7 @@
     .panel-header h1 { margin-bottom: 10px; font-size: 18px; }
     .place-item { padding: 12px 16px; }
     .detail-bar { padding: 4px 8px; }
-    .detail-photo { order: 3; margin: 4px 16px 0; border-radius: 12px; }
+    .gallery { order: 3; margin: 4px 16px 0; border-radius: 12px; }
     .detail-head { order: 1; padding: 12px 16px 0; }
     .actions { order: 2; padding: 14px 16px 4px; }
     .detail-text { order: 4; padding: 14px 16px 28px; }
@@ -241,9 +313,18 @@
       </div>
       <div class="scroll">
         <article class="detail">
-          <div class="detail-photo" id="detail-photo" hidden><img id="detail-img" alt=""></div>
+          <div class="carousel gallery" id="gallery" role="region" aria-roledescription="carousel" aria-label="Photos" hidden>
+            <div class="car-track"></div>
+            <button class="car-nav car-prev" type="button" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <button class="car-nav car-next" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+            <div class="car-dots" aria-hidden="true"></div>
+            <span class="car-count" aria-live="polite"></span>
+          </div>
           <div class="detail-head">
-            <h2 id="detail-name" tabindex="-1"></h2>
+            <div class="detail-title">
+              <span class="detail-logo" id="detail-logo" hidden><img id="detail-logo-img" alt=""></span>
+              <h2 id="detail-name" tabindex="-1"></h2>
+            </div>
             <p class="detail-address" id="detail-address">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
               <span id="detail-address-text"></span>
@@ -268,6 +349,16 @@
   <main id="map" aria-label="Map of places"></main>
   <div class="status" id="status" role="status" aria-live="polite" hidden></div>
   <div class="hint" id="hint" aria-hidden="true"></div>
+
+  <div class="carousel lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photos, full screen" hidden>
+    <button class="lb-close" id="lb-close" type="button" aria-label="Close full-screen photos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div class="car-track"></div>
+    <button class="car-nav car-prev" type="button" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="car-nav car-next" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+    <span class="car-count" aria-live="polite"></span>
+  </div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -488,14 +579,25 @@
   }
 
   // Turns the image cell into something the page can load.
-  function resolveImage(value) {
+  // width: how large to ask Google Drive for the image (logos are small, so they ask for less).
+  function resolveImage(value, width) {
     var v = (value || '').trim();
     if (!v) return '';
     var drive = v.match(/drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=|thumbnail\?(?:.*&)?id=)([\w-]{10,})/i);
-    if (drive) return 'https://drive.google.com/thumbnail?id=' + drive[1] + '&sz=w1600';
+    if (drive) return 'https://drive.google.com/thumbnail?id=' + drive[1] + '&sz=w' + (width || 1600);
     if (/^https?:\/\//i.test(v)) return v;
     if (/^[\w\- .()]+\.(jpe?g|png|webp|gif|avif)$/i.test(v)) return 'images/' + encodeURIComponent(v);
     return '';
+  }
+
+  // A cell with several photo links: one per line (commas or spaces between links also work).
+  function resolveImages(value) {
+    var out = [];
+    String(value || '').split(/\r?\n|\r|[,;]?\s+(?=https?:\/\/)|,(?=https?:\/\/)/).forEach(function (part) {
+      var url = resolveImage(part);
+      if (url && out.indexOf(url) === -1) out.push(url);
+    });
+    return out;
   }
 
   function resolveWebsite(value) {
@@ -532,7 +634,11 @@
         address: pick(row, ['address']),
         lat: coords[0],
         lng: coords[1],
-        image: resolveImage(pick(row, ['image', 'photo', 'image_link', 'image_url', 'photo_link'])),
+        logo: resolveImage(pick(row, ['logo', 'profile_photo', 'profile_picture', 'profile', 'logo_link']), 256),
+        photos: resolveImages(
+          pick(row, ['image', 'photo', 'image_link', 'image_url', 'photo_link']) + '\n' +
+          pick(row, ['photos', 'gallery', 'images', 'photo_links', 'slideshow'])
+        ),
         website: resolveWebsite(pick(row, ['website', 'url', 'link']))
       });
     });
@@ -565,24 +671,30 @@
   function thumbFor(p) {
     var box = document.createElement('span');
     box.className = 'thumb';
-    var letter = function () {
+    // Logo first, then the first photo, then the first letter of the name.
+    var sources = [];
+    if (p.logo) sources.push({ src: p.logo, logo: true });
+    if (p.photos.length) sources.push({ src: p.photos[0], logo: false });
+    var tryNext = function () {
       box.textContent = '';
-      var s = document.createElement('span');
-      s.className = 'letter';
-      s.textContent = p.name.charAt(0).toUpperCase();
-      box.appendChild(s);
-    };
-    if (p.image) {
+      var next = sources.shift();
+      box.classList.toggle('is-logo', !!(next && next.logo));
+      if (!next) {
+        var s = document.createElement('span');
+        s.className = 'letter';
+        s.textContent = p.name.charAt(0).toUpperCase();
+        box.appendChild(s);
+        return;
+      }
       var img = document.createElement('img');
       img.alt = '';
       img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
-      img.onerror = letter;
-      img.src = p.image;
+      img.onerror = tryNext;
+      img.src = next.src;
       box.appendChild(img);
-    } else {
-      letter();
-    }
+    };
+    tryNext();
     return box;
   }
 
@@ -635,6 +747,168 @@
   }
 
   /* ------------------------------------------------------------------
+     PHOTO CAROUSELS
+     Used twice: the slideshow in a place's details, and the full-screen viewer.
+     Photos load only when they're showing or next to the one showing.
+     ------------------------------------------------------------------ */
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function createCarousel(root, opts) {
+    var track = root.querySelector('.car-track');
+    var prevBtn = root.querySelector('.car-prev'), nextBtn = root.querySelector('.car-next');
+    var countEl = root.querySelector('.car-count'), dotsEl = root.querySelector('.car-dots');
+    var urls = [], index = 0, ticking = false;
+
+    function slides() { return Array.prototype.slice.call(track.children); }
+
+    function update() {
+      var all = slides(), n = all.length;
+      index = Math.max(0, Math.min(index, n - 1));
+      prevBtn.hidden = nextBtn.hidden = n < 2;
+      prevBtn.disabled = index <= 0;
+      nextBtn.disabled = index >= n - 1;
+      countEl.hidden = n < 2;
+      countEl.textContent = n ? (index + 1) + ' / ' + n : '';
+      if (dotsEl) {
+        dotsEl.hidden = n < 2 || n > 10;
+        if (dotsEl.children.length !== n) {
+          dotsEl.textContent = '';
+          for (var d = 0; d < n; d++) dotsEl.appendChild(document.createElement('span'));
+        }
+        Array.prototype.forEach.call(dotsEl.children, function (dot, i) { dot.classList.toggle('on', i === index); });
+      }
+      all.forEach(function (slide, i) {
+        var img = slide.firstChild;
+        if (Math.abs(i - index) <= 1 && !img.getAttribute('src')) img.src = img.dataset.src;
+        slide.setAttribute('aria-hidden', i === index ? 'false' : 'true');
+        if (slide.tagName === 'BUTTON') slide.tabIndex = i === index ? 0 : -1;
+      });
+      if (opts.onChange) opts.onChange(index, n);
+    }
+
+    function snap() { track.scrollLeft = index * track.clientWidth; }
+
+    function goTo(i, smooth) {
+      if (!track.children.length) return;
+      index = Math.max(0, Math.min(i, track.children.length - 1));
+      if (smooth && !reduceMotion) track.scrollTo({ left: index * track.clientWidth, behavior: 'smooth' });
+      else snap();
+      update();
+    }
+
+    // A photo that can't load is removed, and the rest move up.
+    function drop(slide) {
+      var i = slides().indexOf(slide);
+      if (i === -1) return;
+      urls.splice(i, 1);
+      slide.remove();
+      if (i < index) index--;
+      update();
+      snap();
+    }
+
+    function set(list, alt, start) {
+      urls = list.slice();
+      track.textContent = '';
+      urls.forEach(function (url) {
+        var slide = document.createElement(opts.slidesOpen ? 'button' : 'div');
+        slide.className = 'car-slide';
+        if (opts.slidesOpen) {
+          slide.type = 'button';
+          slide.setAttribute('aria-label', 'Open photo full screen');
+        }
+        var img = document.createElement('img');
+        img.alt = alt;
+        img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
+        img.dataset.src = url;
+        img.onerror = function () { drop(slide); };
+        slide.appendChild(img);
+        if (opts.onSlideClick) slide.addEventListener('click', function (e) { opts.onSlideClick(slides().indexOf(slide), e); });
+        track.appendChild(slide);
+      });
+      index = start || 0;
+      snap();
+      update();
+    }
+
+    // Keep the counter and dots in step while someone swipes.
+    track.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        ticking = false;
+        var w = track.clientWidth;
+        if (!w) return;
+        var i = Math.round(track.scrollLeft / w);
+        if (i !== index) { index = i; update(); }
+      });
+    }, { passive: true });
+
+    prevBtn.addEventListener('click', function () { goTo(index - 1, true); });
+    nextBtn.addEventListener('click', function () { goTo(index + 1, true); });
+    root.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(index - 1, true); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); goTo(index + 1, true); }
+    });
+
+    return {
+      set: set,
+      goTo: goTo,
+      snap: snap,
+      index: function () { return index; },
+      urls: function () { return urls.slice(); },
+      current: function () { return track.children[index]; }
+    };
+  }
+
+  var galleryEl = $('gallery'), lightboxEl = $('lightbox'), lightboxReturn = null;
+
+  var gallery = createCarousel(galleryEl, {
+    slidesOpen: true,
+    onSlideClick: function (i) { openLightbox(i); },
+    onChange: function (i, n) { galleryEl.hidden = n === 0; }
+  });
+
+  var lightbox = createCarousel(lightboxEl, {
+    // Clicking the dark area around a photo closes the viewer.
+    onSlideClick: function (i, e) { if (e.target.tagName !== 'IMG') closeLightbox(); },
+    onChange: function (i, n) { if (!n) closeLightbox(); }
+  });
+
+  function openLightbox(start) {
+    var name = $('detail-name').textContent;
+    lightboxReturn = document.activeElement;
+    lightboxEl.hidden = false;
+    lightbox.set(gallery.urls(), 'Photo of ' + name, start);
+    if (!lightboxEl.hidden) $('lb-close').focus();
+  }
+
+  function closeLightbox() {
+    if (lightboxEl.hidden) return;
+    var i = lightbox.index();
+    lightboxEl.hidden = true;
+    lightbox.set([], '', 0);
+    gallery.goTo(i);
+    var back = gallery.current() || lightboxReturn;
+    if (back && back.focus) back.focus({ preventScroll: true });
+  }
+
+  $('lb-close').addEventListener('click', closeLightbox);
+
+  // Keep keyboard focus inside the full-screen viewer while it's open.
+  lightboxEl.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var focusable = Array.prototype.filter.call(lightboxEl.querySelectorAll('button'), function (b) {
+      return !b.hidden && !b.disabled && b.offsetParent !== null && b.tabIndex !== -1;
+    });
+    if (!focusable.length) return;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  /* ------------------------------------------------------------------
      SELECTING A PLACE
      ------------------------------------------------------------------ */
   function select(slug, opts) {
@@ -678,17 +952,17 @@
     $('detail-address-text').textContent = p.address;
     $('detail-address').hidden = !p.address;
 
-    var photo = $('detail-photo'), img = $('detail-img');
-    if (p.image) {
-      photo.hidden = false;
-      img.onerror = function () { photo.hidden = true; };
-      img.referrerPolicy = 'no-referrer';
-      img.alt = 'Photo of ' + p.name;
-      img.src = p.image;
+    var logoBox = $('detail-logo'), logoImg = $('detail-logo-img');
+    logoBox.hidden = !p.logo;
+    if (p.logo) {
+      logoImg.onerror = function () { logoBox.hidden = true; };
+      logoImg.referrerPolicy = 'no-referrer';
+      logoImg.src = p.logo;
     } else {
-      photo.hidden = true;
-      img.removeAttribute('src');
+      logoImg.removeAttribute('src');
     }
+
+    gallery.set(p.photos, 'Photo of ' + p.name, 0);
 
     $('directions').href = 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng;
     var site = $('website');
@@ -812,7 +1086,9 @@
   searchEl.addEventListener('input', function () { state.query = searchEl.value; renderList(); });
   searchEl.addEventListener('focus', function () { if (isMobile()) setSheet('full'); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !detailView.hidden) clearSelection();
+    if (e.key !== 'Escape') return;
+    if (!lightboxEl.hidden) { closeLightbox(); return; }
+    if (!detailView.hidden) clearSelection();
   });
   map.on('click', function () {
     if (isMobile() && state.sheet !== 'peek') setSheet('peek');
@@ -825,6 +1101,8 @@
       measurePeek();
       setSheet(state.sheet);
       map.invalidateSize();
+      gallery.snap();
+      lightbox.snap();
     }, 100);
   }
   window.addEventListener('resize', onResize);
