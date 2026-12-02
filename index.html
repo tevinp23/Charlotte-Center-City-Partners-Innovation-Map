@@ -234,6 +234,9 @@
   }
   .leaflet-tooltip.pin-label::before { border-top-color: var(--navy); }
   .leaflet-container { font-family: var(--font); }
+  /* Map background: the street map in soft gray, so the navy and orange pins stand out.
+     Delete this line to get the original full-color map back. */
+  .leaflet-tile-pane { filter: grayscale(1) brightness(1.06) contrast(.88); }
   .leaflet-bar a { color: var(--navy); }
 
   /* Overlays */
@@ -380,6 +383,7 @@
     FOCUS_ZOOM: 16,
 
     // Map tiles. OpenStreetMap's free tiles are fine for testing; switch to a provider such as Mapbox for heavy traffic.
+    // They're shown in soft gray (see "Map background" in the styles) so the pins stand out.
     TILE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     TILE_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 
