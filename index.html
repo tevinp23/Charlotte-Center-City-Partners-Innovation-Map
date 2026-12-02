@@ -102,6 +102,7 @@
   /* List view */
   .panel-header { padding: 20px 20px 14px; border-bottom: 1px solid var(--line); }
   .panel-header h1 { margin: 0; font-size: 20px; font-weight: 700; color: var(--navy); letter-spacing: -0.01em; }
+  .brand-logo { display: block; width: auto; height: 40px; margin: 0 0 16px; }
   .panel-header p { margin: 4px 0 14px; font-size: 14px; color: var(--muted); }
   .backup-notice {
     margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: var(--sand-light);
@@ -272,6 +273,10 @@
     .panel-header { padding: 6px 16px 12px; }
     .panel-header p { display: none; }
     .panel-header h1 { margin-bottom: 10px; font-size: 18px; }
+    /* Phones: small logo beside the title, divided by a thin line, to save height. */
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .brand-logo { height: 26px; margin: 0; }
+    .brand h1 { margin: 0; padding-left: 10px; border-left: 1px solid var(--line); font-size: 16px; line-height: 1.2; }
     .place-item { padding: 12px 16px; }
     .detail-bar { padding: 4px 8px; }
     .gallery { order: 3; margin: 4px 16px 0; border-radius: 12px; }
@@ -290,7 +295,10 @@
 
     <section class="view" id="list-view">
       <header class="panel-header" id="list-header">
-        <h1 id="map-title">Charlotte Innovation Map</h1>
+        <div class="brand">
+          <img class="brand-logo" src="images/header-logo.svg" alt="Charlotte Center City Partners" width="121" height="40">
+          <h1 id="map-title">Charlotte Innovation Map</h1>
+        </div>
         <p id="map-subtitle">Select a place to learn more.</p>
         <div class="backup-notice" id="backup-notice" role="status" hidden>Showing saved info. The latest updates couldn't load.</div>
         <div class="search">
